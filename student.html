@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mark Attendance</title>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 0;
+      color: #333;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    
+    .mobile-container {
+      background: white;
+      border-radius: 30px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+      max-width: 420px;
+      width: 100%;
+      max-height: 90vh;
+      padding: 2rem 1.5rem;
+      overflow-y: auto;
+      animation: slideUp 0.4s ease;
+    }
+    
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    
+    .emoji-large {
+      font-size: 48px;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+    
+    .header h1 {
+      color: #333;
+      font-size: 26px;
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+    
+    .header p {
+      color: #666;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    
+    .session-badge {
+      display: inline-block;
+      background: #e7f3ff;
+      color: #0066cc;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 1rem;
+      border: 1px solid #b3d9ff;
+    }
+    
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+    
+    label {
+      display: block;
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 10px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    input {
+      width: 100%;
+      padding: 14px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      font-size: 16px;
+      transition: all 0.3s;
+      background: white;
+      -webkit-appearance: none;
+      appearance: none;
+      font-family: inherit;
+    }
+    
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+      background: #f8f9ff;
+    }
+    
+    input::placeholder {
+      color: #999;
+    }
+    
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 2rem 0;
+    }
+    
+    button {
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      -webkit-appearance: none;
+      appearance: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      font-family: inherit;
+    }
+    
+    button:active {
+      transform: scale(0.98);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    .btn-present {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+    }
+    
+    .btn-present:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+    }
+    
+    .btn-absent {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white;
+    }
+    
+    .btn-absent:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
+    }
+    
+    .message {
+      display: none;
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 1rem;
+      text-align: center;
+      font-weight: 600;
+      font-size: 15px;
+      animation: slideIn 0.3s ease;
+    }
+    
+    .message.show {
+      display: block;
+    }
+    
+    .message.success {
+      background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+    }
+    
+    .message.error {
+      background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+      color: #7f1d1d;
+      border: 1px solid #fca5a5;
+    }
+    
+    .message.warning {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+    
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 1.5rem;
+      color: #667eea;
+      font-weight: 600;
+    }
+    
+    .spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 10px;
+      vertical-align: middle;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .success-screen {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+    }
+    
+    .success-screen.show {
+      display: block;
+    }
+    
+    .checkmark {
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border-radius: 50%;
+      margin: 0 auto 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      animation: scaleIn 0.4s ease;
+    }
+    
+    @keyframes scaleIn {
+      from {
+        opacity: 0;
+        transform: scale(0.5);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    
+    .success-screen h2 {
+      color: #10b981;
+      font-size: 24px;
+      margin-bottom: 0.5rem;
+    }
+    
+    .success-screen p {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 0.5rem;
+      line-height: 1.5;
+    }
+    
+    .locked-screen {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+    }
+    
+    .locked-screen.show {
+      display: block;
+    }
+    
+    .locked-icon {
+      width: 80px;
+      height: 80px;
+      background: #fee2e2;
+      border-radius: 50%;
+      margin: 0 auto 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+    
+    .locked-screen h2 {
+      color: #7f1d1d;
+      font-size: 24px;
+      margin-bottom: 0.5rem;
+    }
+    
+    .locked-screen p {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+    
+    .info-note {
+      background: #e7f3ff;
+      border: 2px solid #667eea;
+      padding: 1rem;
+      border-radius: 10px;
+      margin-top: 1.5rem;
+      font-size: 13px;
+      color: #0066cc;
+      line-height: 1.6;
+    }
+    
+    .info-note strong {
+      color: #667eea;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-container">
+    <!-- NORMAL FORM SCREEN -->
+    <div id="formScreen">
+      <div class="header">
+        <div class="emoji-large">📋</div>
+        <h1>Mark Attendance</h1>
+        <p>Enter your details and mark your attendance</p>
+        <div class="session-badge" id="sessionBadge">Session: Loading...</div>
+      </div>
+
+      <form onsubmit="handleSubmit(event)">
+        <div class="form-group">
+          <label for="roll">Roll Number *</label>
+          <input 
+            type="text" 
+            id="roll" 
+            placeholder="e.g., 001 or A15" 
+            required
+            autocomplete="off"
+            inputmode="text"
+            maxlength="20"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="name">Full Name *</label>
+          <input 
+            type="text" 
+            id="name" 
+            placeholder="e.g., John Doe" 
+            required
+            autocomplete="off"
+            inputmode="text"
+            maxlength="100"
+          >
+        </div>
+
+        <div class="button-group">
+          <button type="button" class="btn-present" onclick="submitStatus('present')" id="presentBtn">
+            ✓ Present
+          </button>
+          <button type="button" class="btn-absent" onclick="submitStatus('absent')" id="absentBtn">
+            ✗ Absent
+          </button>
+        </div>
+      </form>
+
+      <div class="loading" id="loading">
+        <span class="spinner"></span>
+        Submitting...
+      </div>
+
+      <div class="message" id="message"></div>
+
+      <div class="info-note">
+        <strong>💡 Tips:</strong>
+        Make sure Roll # and Name are correct before clicking. Each device can mark attendance ONCE per class session.
+      </div>
+    </div>
+
+    <!-- SUCCESS SCREEN -->
+    <div class="success-screen" id="successScreen">
+      <div class="checkmark">✓</div>
+      <h2 id="successText">Marked!</h2>
+      <p id="successName">Your attendance is recorded</p>
+      <p id="successStatus" style="color: #10b981; font-weight: 600; font-size: 16px;">PRESENT</p>
+      <p style="color: #999; font-size: 12px; margin-top: 1.5rem;">
+        ⏱️ <span id="countdownTime">Closing in 3 seconds...</span>
+      </p>
+    </div>
+
+    <!-- LOCKED SCREEN (Already marked) -->
+    <div class="locked-screen" id="lockedScreen">
+      <div class="locked-icon">🔒</div>
+      <h2>Already Marked</h2>
+      <p>You already marked attendance for <strong>today's session</strong> on this device.</p>
+      
+      <div class="info-note" style="background: #fef3c7; border-color: #f59e0b; color: #92400e;">
+        <strong style="color: #d97706;">📅 Next Class / Tomorrow:</strong>
+        Your teacher will start a <strong>new session</strong> with a <strong>new QR code</strong>. 
+        You can mark attendance again!<br><br>
+        ✓ No need to clear anything on your phone<br>
+        ✓ Just scan the new QR when it appears<br>
+        ✓ Everything resets automatically
+      </div>
+      
+      <p style="color: #666; font-size: 12px; margin-top: 1.5rem; font-family: monospace;">
+        <strong>Session:</strong><br>
+        <span id="lockedSessionId">—</span>
+      </p>
+    </div>
+
+    <!-- ERROR SCREEN (Invalid session) -->
+    <div class="locked-screen" id="errorScreen">
+      <div class="locked-icon">⚠️</div>
+      <h2>Invalid Link</h2>
+      <p>This link is invalid or expired.</p>
+      <div class="info-note">
+        <strong>What to do:</strong>
+        Ask your teacher to start a new session. Then scan the <strong>new QR code</strong> from the projector.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== YOUR FIREBASE CONFIG =====
+    const firebaseConfig = {
+      apiKey: "AIzaSyByPwed4FQkYgkhpRPpkyiWv8f_8MxxKUQ",
+      authDomain: "attendance-app-f0f0b.firebaseapp.com",
+      databaseURL: "https://attendance-app-f0f0b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "attendance-app-f0f0b",
+      storageBucket: "attendance-app-f0f0b.firebasestorage.app",
+      messagingSenderId: "121335142382",
+      appId: "1:121335142382:web:a7df0cdbc4af8c3d41e0ff",
+      measurementId: "G-H5Q0H1DQP5"
+    };
+
+    let db = null;
+    let firebaseReady = false;
+
+    // Initialize Firebase
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      firebaseReady = true;
+      console.log('✓ Firebase connected');
+    } catch (error) {
+      firebaseReady = false;
+      console.error('Firebase error:', error);
+    }
+
+    // Get session ID from URL
+    function getSessionId() {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get('session');
+      
+      if (!sessionId || sessionId === 'default-session') {
+        return null;
+      }
+      return sessionId;
+    }
+
+    // Get or create device ID
+    function getDeviceId() {
+      let deviceId = localStorage.getItem('deviceId');
+      if (!deviceId) {
+        deviceId = 'DEVICE-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('deviceId', deviceId);
+      }
+      return deviceId;
+    }
+
+    // Check if already marked this session
+    function checkIfAlreadyMarked() {
+      const sessionId = getSessionId();
+      if (!sessionId) return false;
+      const storedMarked = localStorage.getItem('attendance_' + sessionId);
+      return storedMarked ? true : false;
+    }
+
+    // Mark as attended
+    function markAsAttended() {
+      const sessionId = getSessionId();
+      localStorage.setItem('attendance_' + sessionId, 'true');
+    }
+
+    // Show locked screen
+    function showLockedScreen() {
+      document.getElementById('formScreen').style.display = 'none';
+      document.getElementById('successScreen').style.display = 'none';
+      document.getElementById('lockedScreen').classList.add('show');
+      document.getElementById('lockedSessionId').textContent = getSessionId().substring(0, 25) + '...';
+    }
+
+    // Show error screen
+    function showErrorScreen() {
+      document.getElementById('formScreen').style.display = 'none';
+      document.getElementById('successScreen').style.display = 'none';
+      document.getElementById('errorScreen').classList.add('show');
+    }
+
+    // Show success screen
+    function showSuccessScreen(status, name) {
+      document.getElementById('formScreen').style.display = 'none';
+      document.getElementById('successScreen').classList.add('show');
+      document.getElementById('successText').textContent = `Marked ${status}!`;
+      document.getElementById('successName').textContent = `Hi ${name.split(' ')[0]}, your attendance is recorded`;
+      document.getElementById('successStatus').textContent = status.toUpperCase();
+      
+      let countdown = 3;
+      const countdownEl = document.getElementById('countdownTime');
+      
+      const timer = setInterval(() => {
+        countdown--;
+        countdownEl.textContent = `Closing in ${countdown} second${countdown !== 1 ? 's' : ''}...`;
+        if (countdown <= 0) {
+          clearInterval(timer);
+          location.reload();
+        }
+      }, 1000);
+    }
+
+    // Submit attendance - ✅ NOW WITH STATUS PARAMETER!
+    function submitStatus(status) {
+      const roll = document.getElementById('roll').value.trim();
+      const name = document.getElementById('name').value.trim();
+      const sessionId = getSessionId();
+
+      // Validation
+      if (!sessionId) {
+        showErrorScreen();
+        return;
+      }
+
+      if (!roll) {
+        showMessage('Please enter roll number', 'error');
+        return;
+      }
+
+      if (!name) {
+        showMessage('Please enter your name', 'error');
+        return;
+      }
+
+      // Check if already marked
+      if (checkIfAlreadyMarked()) {
+        showMessage('⚠️ Already marked today!', 'warning');
+        setTimeout(() => {
+          showLockedScreen();
+        }, 1500);
+        return;
+      }
+
+      // Disable buttons
+      document.getElementById('presentBtn').disabled = true;
+      document.getElementById('absentBtn').disabled = true;
+      document.getElementById('loading').style.display = 'block';
+
+      // Get timestamp in India timezone
+      const timestamp = new Date().toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+
+      // Prepare data
+      const data = {
+        roll: roll,
+        name: name,
+        status: status,
+        timestamp: timestamp,
+        deviceId: getDeviceId()
+      };
+
+      // Submit to Firebase
+      if (firebaseReady && db) {
+        db.ref('attendance/' + sessionId + '/' + roll)
+          .set(data)
+          .then(() => {
+            console.log('✓ Data saved:', data);
+            document.getElementById('loading').style.display = 'none';
+            markAsAttended();
+            showSuccessScreen(status, name);
+          })
+          .catch((error) => {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('presentBtn').disabled = false;
+            document.getElementById('absentBtn').disabled = false;
+            console.error('Firebase Error:', error);
+            showMessage('Error: ' + error.message, 'error');
+          });
+      } else {
+        // Demo mode
+        setTimeout(() => {
+          document.getElementById('loading').style.display = 'none';
+          markAsAttended();
+          showMessage('⚠️ Firebase not connected (test mode)', 'warning');
+          setTimeout(() => {
+            showSuccessScreen(status, name);
+          }, 1500);
+        }, 800);
+      }
+    }
+
+    // Show message
+    function showMessage(text, type) {
+      const messageEl = document.getElementById('message');
+      messageEl.textContent = text;
+      messageEl.className = 'message show ' + type;
+      setTimeout(() => {
+        messageEl.className = 'message';
+      }, 3500);
+    }
+
+    // Handle form submit
+    function handleSubmit(event) {
+      event.preventDefault();
+    }
+
+    // Check on page load
+    window.addEventListener('load', function() {
+      const sessionId = getSessionId();
+      
+      // Display session info
+      if (sessionId) {
+        document.getElementById('sessionBadge').textContent = 'Session: ' + sessionId.substring(0, 15) + '...';
+      } else {
+        showErrorScreen();
+        return;
+      }
+
+      // Check if already marked
+      if (checkIfAlreadyMarked()) {
+        showLockedScreen();
+      } else {
+        document.getElementById('roll').focus();
+      }
+    });
+  </script>
+</body>
+</html>

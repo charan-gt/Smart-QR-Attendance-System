@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Portal - Attendance System</title>
+  <!-- FIXED: Proper Firebase CDN with -compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+    
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      background: white;
+      padding: 2rem;
+      border-radius: 15px;
+      margin-bottom: 2rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    
+    .header h1 {
+      color: #667eea;
+      margin-bottom: 1.5rem;
+      font-size: 32px;
+    }
+    
+    .firebase-status {
+      background: #fee2e2;
+      border-left: 4px solid #ef4444;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      color: #7f1d1d;
+      font-weight: 600;
+    }
+    
+    .firebase-status.connected {
+      background: #d1fae5;
+      border-left-color: #10b981;
+      color: #065f46;
+    }
+    
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+    
+    input {
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 14px;
+    }
+    
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+    }
+    
+    .btn-danger {
+      background: #ef4444;
+      color: white;
+    }
+    
+    .btn-danger:hover {
+      background: #dc2626;
+    }
+    
+    .btn-secondary {
+      background: #6b7280;
+      color: white;
+    }
+    
+    .btn-secondary:hover {
+      background: #4b5563;
+    }
+    
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    
+    .stat-card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      color: #667eea;
+      margin-bottom: 0.5rem;
+    }
+    
+    .stat-label {
+      color: #666;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 2rem;
+    }
+    
+    .qr-section {
+      background: white;
+      padding: 2rem;
+      border-radius: 15px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+      text-align: center;
+      display: none;
+      border: 3px solid #10b981;
+    }
+    
+    .qr-section.active {
+      display: block;
+    }
+    
+    .qr-section h2 {
+      color: #333;
+      margin-bottom: 1rem;
+      font-size: 20px;
+    }
+    
+    .qr-container {
+      display: flex;
+      justify-content: center;
+      margin: 1.5rem 0;
+      padding: 1.5rem;
+      background: #f8f9fa;
+      border-radius: 10px;
+    }
+    
+    #qrCode {
+      display: flex;
+      justify-content: center;
+    }
+    
+    .attendance-section {
+      background: white;
+      padding: 2rem;
+      border-radius: 15px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    
+    .attendance-section h2 {
+      color: #333;
+      margin-bottom: 1.5rem;
+      font-size: 20px;
+    }
+    
+    .table-controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    
+    .attendance-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    
+    .attendance-table th {
+      background: #f5f7fa;
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      border-bottom: 2px solid #e0e0e0;
+      color: #666;
+    }
+    
+    .attendance-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    
+    .badge.present {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    
+    .badge.absent {
+      background: #fed7aa;
+      color: #92400e;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: #999;
+    }
+    
+    .qr-url {
+      background: #f0f0f0;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-size: 12px;
+      word-break: break-all;
+      font-family: monospace;
+      color: #666;
+      border: 1px solid #e0e0e0;
+    }
+    
+    .copy-btn {
+      background: #667eea;
+      color: white;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    
+    @media (max-width: 768px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📊 Teacher Portal - Attendance System</h1>
+      
+      <div id="fbStatus" class="firebase-status">
+        ⏳ Connecting to Firebase...
+      </div>
+      
+      <div class="controls">
+        <input type="text" id="classInput" placeholder="Class Name (e.g., CS-101)" value="CS-101">
+        <input type="number" id="totalStudents" placeholder="Total Students" value="80">
+        <input type="text" id="studentURL" placeholder="Student App URL" value="">
+        <button class="btn-primary" onclick="startSession()">▶ START SESSION</button>
+        <button class="btn-danger" onclick="stopSession()" id="stopBtn" style="display: none;">⏹ STOP</button>
+      </div>
+    </div>
+    
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-value" id="presentCount">0</div>
+        <div class="stat-label">Present</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="absentCount">0</div>
+        <div class="stat-label">Absent</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="percentage">0%</div>
+        <div class="stat-label">Attendance %</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="totalMarked">0</div>
+        <div class="stat-label">Total Marked</div>
+      </div>
+    </div>
+    
+    <div class="content">
+      <div class="qr-section" id="qrSection">
+        <h2>📱 QR Code</h2>
+        <p style="color: #666; font-size: 13px; margin-bottom: 1rem;">
+          Display on projector<br>Students scan to mark attendance
+        </p>
+        <div class="qr-container">
+          <div id="qrCode"></div>
+        </div>
+        <div class="qr-url">
+          <strong>URL:</strong><br>
+          <span id="qrUrl">—</span>
+        </div>
+        <button class="copy-btn" onclick="copyURL()">📋 Copy URL</button>
+        <div style="background: #d1fae5; padding: 1rem; border-radius: 8px; margin-top: 1rem; border: 1px solid #6ee7b7;">
+          <strong style="color: #065f46;">✓ SESSION ACTIVE</strong><br>
+          <span style="color: #065f46; font-size: 13px;">Students can scan and mark now</span>
+        </div>
+      </div>
+      
+      <div class="attendance-section">
+        <h2>📋 Attendance Records</h2>
+        
+        <div class="table-controls">
+          <button class="btn-secondary" onclick="exportCSV()">📥 Export CSV</button>
+          <button class="btn-secondary" onclick="refreshData()">🔄 Refresh</button>
+        </div>
+        
+        <div style="overflow-x: auto; max-height: 500px; overflow-y: auto;">
+          <table class="attendance-table">
+            <thead>
+              <tr>
+                <th>Roll #</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceBody">
+              <tr>
+                <td colspan="4" class="empty-state">
+                  <strong>Waiting for students...</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== FIREBASE CONFIG - MATCHES STUDENT FILE =====
+    const firebaseConfig = {
+      apiKey: "AIzaSyByPwed4FQkYgkhpRPpkyiWv8f_8MxxKUQ",
+      authDomain: "attendance-app-f0f0b.firebaseapp.com",
+      databaseURL: "https://attendance-app-f0f0b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "attendance-app-f0f0b",
+      storageBucket: "attendance-app-f0f0b.firebasestorage.app",
+      messagingSenderId: "121335142382",
+      appId: "1:121335142382:web:a7df0cdbc4af8c3d41e0ff",
+      measurementId: "G-H5Q0H1DQP5"
+    };
+
+    let db = null;
+    let firebaseReady = false;
+    let currentSessionId = '';
+    let attendanceData = {};
+
+    // Initialize Firebase
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      firebaseReady = true;
+      document.getElementById('fbStatus').className = 'firebase-status connected';
+      document.getElementById('fbStatus').innerHTML = '✓ Firebase Connected! Data will save.';
+      console.log('✓ Firebase initialized successfully');
+    } catch (error) {
+      firebaseReady = false;
+      document.getElementById('fbStatus').innerHTML = '❌ Firebase Error: ' + error.message;
+      console.error('Firebase error:', error);
+    }
+
+    function startSession() {
+      const className = document.getElementById('classInput').value.trim();
+      const totalStudents = parseInt(document.getElementById('totalStudents').value);
+      const studentURL = document.getElementById('studentURL').value.trim();
+
+      if (!className) {
+        alert('Enter class name');
+        return;
+      }
+
+      if (!totalStudents || totalStudents < 1) {
+        alert('Enter valid number of students');
+        return;
+      }
+
+      currentSessionId = 'ATT-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+
+      let fullURL;
+      if (studentURL) {
+        fullURL = studentURL + '?session=' + currentSessionId;
+      } else {
+        fullURL = window.location.origin + '/student.html?session=' + currentSessionId;
+      }
+
+      document.getElementById('qrCode').innerHTML = '';
+      new QRCode(document.getElementById('qrCode'), {
+        text: fullURL,
+        width: 200,
+        height: 200,
+        colorDark: "#667eea",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      document.getElementById('qrUrl').textContent = fullURL;
+      document.getElementById('qrSection').classList.add('active');
+      document.getElementById('stopBtn').style.display = 'inline-block';
+      document.querySelector('.btn-primary').style.display = 'none';
+
+      // ✅ LISTEN FOR DATA WITH .on() - REAL TIME!
+      if (firebaseReady && db) {
+        db.ref('attendance/' + currentSessionId).on('value', (snapshot) => {
+          const data = snapshot.val();
+          console.log('📊 Firebase data received:', data);
+          attendanceData = data || {};
+          updateDashboard();
+        }, (error) => {
+          console.error('Firebase read error:', error);
+        });
+      }
+
+      alert('✓ Session started!\n\nSession ID: ' + currentSessionId);
+    }
+
+    function stopSession() {
+      if (!currentSessionId) {
+        alert('No active session');
+        return;
+      }
+
+      if (firebaseReady && db) {
+        db.ref('attendance/' + currentSessionId).off();
+      }
+
+      const totalMarked = Object.keys(attendanceData).length;
+      document.getElementById('qrSection').classList.remove('active');
+      document.getElementById('stopBtn').style.display = 'none';
+      document.querySelector('.btn-primary').style.display = 'inline-block';
+
+      alert('✓ Session stopped.\n\n' + totalMarked + ' students marked.');
+      currentSessionId = '';
+    }
+
+    function updateDashboard() {
+      const data = Object.values(attendanceData);
+      const presentCount = data.filter(d => d.status === 'present').length;
+      const absentCount = data.filter(d => d.status === 'absent').length;
+      const total = data.length;
+      const percentage = total > 0 ? Math.round((presentCount / total) * 100) : 0;
+
+      document.getElementById('presentCount').textContent = presentCount;
+      document.getElementById('absentCount').textContent = absentCount;
+      document.getElementById('percentage').textContent = percentage + '%';
+      document.getElementById('totalMarked').textContent = total;
+
+      const tbody = document.getElementById('attendanceBody');
+      tbody.innerHTML = '';
+
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state"><strong>Waiting for first student...</strong></td></tr>';
+        return;
+      }
+
+      const sorted = data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      sorted.forEach(record => {
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${record.roll}</strong></td>
+            <td>${record.name}</td>
+            <td><span class="badge ${record.status}">${record.status}</span></td>
+            <td style="font-size: 12px; color: #666;">${record.timestamp}</td>
+          </tr>
+        `;
+      });
+    }
+
+    function exportCSV() {
+      if (Object.keys(attendanceData).length === 0) {
+        alert('No attendance data to export');
+        return;
+      }
+
+      const data = Object.values(attendanceData);
+      const className = document.getElementById('classInput').value;
+      const timestamp = new Date();
+      
+      let csv = `Attendance Report\n`;
+      csv += `Class: ${className}\n`;
+      csv += `Date: ${timestamp.toLocaleDateString()}\n`;
+      csv += `Session ID: ${currentSessionId}\n\n`;
+      csv += `Roll,Name,Status,Time Marked\n`;
+      
+      data.forEach(record => {
+        csv += `"${record.roll}","${record.name}","${record.status}","${record.timestamp}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `attendance_${className}_${timestamp.toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      alert('✓ CSV exported!');
+    }
+
+    function refreshData() {
+      if (firebaseReady && db && currentSessionId) {
+        db.ref('attendance/' + currentSessionId).once('value', (snapshot) => {
+          attendanceData = snapshot.val() || {};
+          updateDashboard();
+          alert('✓ Refreshed');
+        });
+      }
+    }
+
+    function copyURL() {
+      const url = document.getElementById('qrUrl').textContent;
+      navigator.clipboard.writeText(url).then(() => {
+        alert('✓ URL copied!');
+      });
+    }
+  </script>
+</body>
+</html>
